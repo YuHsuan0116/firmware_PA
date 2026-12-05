@@ -7,19 +7,34 @@
 #include "freertos/queue.h"
 #include "freertos/task.h"
 
+static const char *s_tag = "APP";
+
 void app_main(void)
 {
-    /* TODO 4: Initialize the event queue and create both tasks.
-     *
-     * - Create ONE queue: APP_EVENT_QUEUE_LENGTH items, sizeof(player_event_t).
-     * - Check queue allocation before starting any task.
-     * - Create player_task and console_task using the stack sizes/priorities
-     *   in app_config.h. Pass the SAME QueueHandle_t as each task's argument
-     *   (the handle itself, NOT the address of a local variable).
-     * - Check both xTaskCreate results against pdPASS. On failure, delete any
-     *   task already created before deleting the queue, and log the failure.
-     * - Keep the queue alive after app_main returns. Neither task owns it.
-     * - Do not create or modify player state here; player_task owns it.
-     */
-    ESP_LOGW("APP", "Starter code: complete TODO 1-4 to enable the player.");
+    QueueHandle_t event_queue = xQueueCreate(APP_EVENT_QUEUE_LENGTH, sizeof(player_event_t));
+    if (event_queue == NULL)
+    {
+        ESP_LOGE(s_tag, "Failed to create event queue");
+        return;
+    }
+
+    TaskHandle_t player_handle = NULL;
+    if (xTaskCreate(player_task, "player", APP_PLAYER_STACK_SIZE, (void *)event_queue,
+                    APP_PLAYER_PRIORITY, &player_handle) != pdPASS)
+    {
+        ESP_LOGE(s_tag, "Failed to create player task");
+        vQueueDelete(event_queue);
+        return;
+    }
+
+    TaskHandle_t console_handle = NULL;
+    if (xTaskCreate(console_task, "console", APP_CONSOLE_STACK_SIZE, (void *)event_queue,
+                    APP_CONSOLE_PRIORITY, &console_handle) != pdPASS)
+    {
+        ESP_LOGE(s_tag, "Failed to create console task");
+        vTaskDelete(player_handle);
+        vQueueDelete(event_queue);
+        return;
+    }
+    ESP_LOGI(s_tag, "Player and console tasks started");
 }
