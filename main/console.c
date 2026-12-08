@@ -10,7 +10,8 @@
 
 bool console_parse_command(const char *line, player_event_t *event)
 {
-    static const struct {
+    static const struct
+    {
         const char *command;
         player_event_t event;
     } commands[] = {
@@ -20,8 +21,10 @@ bool console_parse_command(const char *line, player_event_t *event)
         {"stop", PLAYER_EVENT_STOP},
     };
 
-    for (size_t i = 0; i < sizeof(commands) / sizeof(commands[0]); ++i) {
-        if (strcmp(line, commands[i].command) == 0) {
+    for (size_t i = 0; i < sizeof(commands) / sizeof(commands[0]); ++i)
+    {
+        if (strcmp(line, commands[i].command) == 0)
+        {
             *event = commands[i].event;
             return true;
         }
@@ -37,18 +40,21 @@ void console_task(void *task_arg)
     bool discard_line = false;
     bool previous_was_cr = false;
     TickType_t idle_delay = pdMS_TO_TICKS(APP_CONSOLE_IDLE_DELAY_MS);
-    if (idle_delay == 0) {
+    if (idle_delay == 0)
+    {
         idle_delay = 1;
     }
 
-    (void)event_queue; /* Remove after TODO 3 uses the queue. */
+    // (void)event_queue; /* Remove after TODO 3 uses the queue. */
     puts("Commands: play, pause, resume, stop");
     fputs("> ", stdout);
     fflush(stdout);
 
-    for (;;) {
+    for (;;)
+    {
         int ch = getchar();
-        if (ch == EOF) {
+        if (ch == EOF)
+        {
             /* Default ESP-IDF serial reads may be nonblocking. Preserve a
              * partial line, clear EOF, and yield before trying again.
              */
@@ -57,20 +63,26 @@ void console_task(void *task_arg)
             continue;
         }
 
-        if (previous_was_cr && ch == '\n') {
+        if (previous_was_cr && ch == '\n')
+        {
             previous_was_cr = false;
             continue;
         }
         previous_was_cr = (ch == '\r');
 
-        if (ch == '\r' || ch == '\n') {
+        if (ch == '\r' || ch == '\n')
+        {
             putchar('\n');
             line[length] = '\0';
-            if (discard_line) {
+            if (discard_line)
+            {
                 puts("[CONSOLE] Input too long or invalid; command discarded.");
-            } else if (length > 0) {
+            }
+            else if (length > 0)
+            {
                 player_event_t event;
-                if (console_parse_command(line, &event)) {
+                if (console_parse_command(line, &event))
+                {
                     /* TODO 3: Send event by value to event_queue.
                      * - Use xQueueSend and check the result against pdPASS.
                      * - Choose a blocking wait (e.g. portMAX_DELAY), or report
@@ -78,9 +90,15 @@ void console_task(void *task_arg)
                      * - Do not change player state or frame index here.
                      * - Remove the placeholder message after implementing.
                      */
-                    (void)event;
-                    puts("[CONSOLE] TODO 3: event has not been queued.");
-                } else {
+                    if (xQueueSend(event_queue, &event, pdMS_TO_TICKS(100)) != pdPASS)
+                    {
+                        printf("Fail to send an event to queue\n");
+                    }
+                    // (void)event;
+                    // puts("[CONSOLE] TODO 3: event has not been queued.");
+                }
+                else
+                {
                     puts("[CONSOLE] Unknown command. Use play, pause, resume, stop.");
                 }
             }
@@ -94,18 +112,25 @@ void console_task(void *task_arg)
         /* Discard the entire line on overflow or unexpected control input;
          * never turn a truncated line into a valid command.
          */
-        if (discard_line) {
+        if (discard_line)
+        {
             continue;
         }
-        if (ch == '\b' || ch == 127) {
-            if (length > 0) {
+        if (ch == '\b' || ch == 127)
+        {
+            if (length > 0)
+            {
                 --length;
                 fputs("\b \b", stdout);
                 fflush(stdout);
             }
-        } else if (ch < 32 || ch > 126 || length >= sizeof(line) - 1) {
+        }
+        else if (ch < 32 || ch > 126 || length >= sizeof(line) - 1)
+        {
             discard_line = true;
-        } else {
+        }
+        else
+        {
             line[length++] = (char)ch;
             putchar(ch);
             fflush(stdout);
