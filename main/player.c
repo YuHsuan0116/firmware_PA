@@ -11,7 +11,8 @@
 
 const char *player_state_name(player_state_t state)
 {
-    switch (state) {
+    switch (state)
+    {
     case PLAYER_STATE_READY:
         return "READY";
     case PLAYER_STATE_PLAYING:
@@ -37,8 +38,45 @@ bool player_handle_event(player_context_t *player, player_event_t event)
      * - Invalid state/event combinations change nothing and return false.
      * - Valid transitions return true. Do not print or play a frame here.
      */
-    (void)player;
-    (void)event;
+    switch (player->state)
+    {
+    case PLAYER_STATE_READY:
+        if (event == PLAYER_EVENT_PLAY)
+        {
+            player->state = PLAYER_STATE_PLAYING;
+            player->next_frame = 0;
+            return true;
+        }
+        break;
+    case PLAYER_STATE_PLAYING:
+        if (event == PLAYER_EVENT_PAUSE)
+        {
+            player->state = PLAYER_STATE_PAUSED;
+            return true;
+        }
+        else if (event == PLAYER_EVENT_STOP)
+        {
+            player->state = PLAYER_STATE_READY;
+            player->next_frame = 0;
+            return true;
+        }
+        break;
+    case PLAYER_STATE_PAUSED:
+        if (event == PLAYER_EVENT_RESUME)
+        {
+            player->state = PLAYER_STATE_PLAYING;
+            return true;
+        }
+        else if (event == PLAYER_EVENT_STOP)
+        {
+            player->state = PLAYER_STATE_READY;
+            player->next_frame = 0;
+            return true;
+        }
+    default:
+        break;
+    }
+
     return false; /* Placeholder: all events are ignored until implemented. */
 }
 
@@ -68,8 +106,47 @@ void player_task(void *task_arg)
      * - Only this task may change player or playback timing. No busy waiting
      *   and no unconditional 500 ms delay that blocks event processing.
      */
-    (void)event_queue;
-    (void)player;
-    ESP_LOGW("PLAYER", "TODO 2 is not implemented; deleting placeholder task.");
-    vTaskDelete(NULL); /* Replace with the task loop; tasks must not return. */
+    player_event_t event;
+    TickType_t interval = pdMS_TO_TICKS(APP_FRAME_INTERVAL_MS);
+    TickType_t last_frame_ticks = 0, wait_ticks = portMAX_DELAY;
+    while (1)
+    {
+        if (player.state == PLAYER_STATE_READY || player.state == PLAYER_STATE_PAUSED)
+            wait_ticks = portMAX_DELAY;
+        else if (player.state == PLAYER_STATE_PLAYING)
+        {
+            TickType_t tmp = xTaskGetTickCount() - last_frame_ticks;
+            if (tmp >= interval)
+            {
+                wait_ticks = 0;
+            }
+            else
+            {
+                wait_ticks = interval - tmp;
+            }
+        }
+        bool play = false;
+        if (xQueueReceive(event_queue, &event, wait_ticks))
+        {
+            player_state_t old_state = player.state;
+            if (player_handle_event(&player, event))
+            {
+                printf("[PLAYER] %s -> %s\n", player_state_name(old_state), player_state_name(player.state));
+                if (player.state == PLAYER_STATE_PLAYING)
+                {
+                    play = true;
+                }
+            }
+        }
+        if (player.state == PLAYER_STATE_PLAYING)
+        {
+            TickType_t tmp = xTaskGetTickCount() - last_frame_ticks;
+            if (play || tmp >= interval)
+            {
+                printf("Playing frame %" PRIu32 "\n", player.next_frame);
+                player.next_frame++;
+                last_frame_ticks = xTaskGetTickCount();
+            }
+        }
+    }
 }
