@@ -21,5 +21,27 @@ void app_main(void)
      * - Keep the queue alive after app_main returns. Neither task owns it.
      * - Do not create or modify player state here; player_task owns it.
      */
-    ESP_LOGW("APP", "Starter code: complete TODO 1-4 to enable the player.");
+    QueueHandle_t queue = xQueueCreate(APP_EVENT_QUEUE_LENGTH, sizeof(player_event_t));
+    if (queue == NULL)
+    {
+        ESP_LOGE("APP", "Failed to create event queue.");
+        return;
+    }
+    TaskHandle_t player_handle = NULL;
+    BaseType_t returned = xTaskCreate(player_task, "player_task", APP_PLAYER_STACK_SIZE, queue, APP_PLAYER_PRIORITY, &player_handle);
+    if (returned != pdPASS)
+    {
+        ESP_LOGE("APP", "Failed to create player task.");
+        vQueueDelete(queue);
+        return;
+    }
+    TaskHandle_t console_handle = NULL;
+    returned = xTaskCreate(console_task, "console_task", APP_CONSOLE_STACK_SIZE, queue, APP_CONSOLE_PRIORITY, &console_handle);
+    if (returned != pdPASS)
+    {
+        ESP_LOGE("APP", "Failed to create console task.");
+        vTaskDelete(player_handle);
+        vQueueDelete(queue);
+        return;
+    }
 }
