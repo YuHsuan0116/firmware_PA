@@ -11,7 +11,8 @@
 
 const char *player_state_name(player_state_t state)
 {
-    switch (state) {
+    switch (state)
+    {
     case PLAYER_STATE_READY:
         return "READY";
     case PLAYER_STATE_PLAYING:
@@ -37,8 +38,45 @@ bool player_handle_event(player_context_t *player, player_event_t event)
      * - Invalid state/event combinations change nothing and return false.
      * - Valid transitions return true. Do not print or play a frame here.
      */
-    (void)player;
-    (void)event;
+    switch (player->state)
+    {
+    case PLAYER_STATE_READY:
+        if (event == PLAYER_EVENT_PLAY)
+        {
+            player->state = PLAYER_STATE_PLAYING;
+            player->next_frame = 0;
+            return true;
+        }
+        break;
+    case PLAYER_STATE_PLAYING:
+        if (event == PLAYER_EVENT_PAUSE)
+        {
+            player->state = PLAYER_STATE_PAUSED;
+            return true;
+        }
+        else if (event == PLAYER_EVENT_STOP)
+        {
+            player->state = PLAYER_STATE_READY;
+            player->next_frame = 0;
+            return true;
+        }
+        break;
+    case PLAYER_STATE_PAUSED:
+        if (event == PLAYER_EVENT_RESUME)
+        {
+            player->state = PLAYER_STATE_PLAYING;
+            return true;
+        }
+        else if (event == PLAYER_EVENT_STOP)
+        {
+            player->state = PLAYER_STATE_READY;
+            player->next_frame = 0;
+            return true;
+        }
+    default:
+        break;
+    }
+
     return false; /* Placeholder: all events are ignored until implemented. */
 }
 
