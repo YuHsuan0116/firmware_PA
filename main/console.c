@@ -39,7 +39,7 @@ void console_task(void *task_arg) {
         idle_delay = 1;
     }
 
-    (void)event_queue; /* Remove after TODO 3 uses the queue. */
+    // (void)event_queue; /* Remove after TODO 3 uses the queue. */
     puts("Commands: play, pause, resume, stop");
     fputs("> ", stdout);
     fflush(stdout);
