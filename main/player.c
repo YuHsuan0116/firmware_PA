@@ -25,21 +25,37 @@ const char *player_state_name(player_state_t state)
 
 bool player_handle_event(player_context_t *player, player_event_t event)
 {
-    /* TODO 1: Implement the state transition table from main.tex.
-     *
-     * Current state | PLAY    | PAUSE  | RESUME  | STOP
-     * READY         | PLAYING | --     | --      | --
-     * PLAYING       | --      | PAUSED | --      | READY
-     * PAUSED        | --      | --     | PLAYING | READY
-     *
-     * - PLAY from READY and each valid STOP reset next_frame to 0.
-     * - PAUSE and RESUME preserve next_frame.
-     * - Invalid state/event combinations change nothing and return false.
-     * - Valid transitions return true. Do not print or play a frame here.
-     */
-    (void)player;
-    (void)event;
-    return false; /* Placeholder: all events are ignored until implemented. */
+    switch (event) {
+    case PLAYER_EVENT_PLAY:
+        if (player->state != PLAYER_STATE_READY) {
+            return false;
+        }
+        player->state = PLAYER_STATE_PLAYING;
+        player->next_frame = 0;
+        return true;
+    case PLAYER_EVENT_PAUSE:
+        if (player->state != PLAYER_STATE_PLAYING) {
+            return false;
+        }
+        player->state = PLAYER_STATE_PAUSED;
+        return true;
+    case PLAYER_EVENT_RESUME:
+        if (player->state != PLAYER_STATE_PAUSED) {
+            return false;
+        }
+        player->state = PLAYER_STATE_PLAYING;
+        return true;
+    case PLAYER_EVENT_STOP:
+        if (player->state != PLAYER_STATE_PLAYING &&
+            player->state != PLAYER_STATE_PAUSED) {
+            return false;
+        }
+        player->state = PLAYER_STATE_READY;
+        player->next_frame = 0;
+        return true;
+    default:
+        return false;
+    }
 }
 
 void player_task(void *task_arg)
