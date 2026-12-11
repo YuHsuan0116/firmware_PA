@@ -95,8 +95,39 @@ void player_task(void *task_arg) {
      * - Only this task may change player or playback timing. No busy waiting
      *   and no unconditional 500 ms delay that blocks event processing.
      */
-    (void)event_queue;
-    (void)player;
-    ESP_LOGW("PLAYER", "TODO 2 is not implemented; deleting placeholder task.");
-    vTaskDelete(NULL); /* Replace with the task loop; tasks must not return. */
+
+    const TickType_t ticks_interval = pdMS_TO_TICKS(APP_FRAME_INTERVAL_MS);
+    TickType_t last_tick = 0;
+    for (;;) {
+        TickType_t ticks_to_wait = portMAX_DELAY;
+        player_event_t event;
+        if (player.state == PLAYER_STATE_PLAYING) {
+            TickType_t now = xTaskGetTickCount();
+            TickType_t ticks_pass = now - last_tick;
+
+            if (ticks_pass >= ticks_interval) {
+                printf("Playing frame %" PRIu32 "\n", player.next_frame++);
+                last_tick = now;
+                continue;
+            }
+            ticks_to_wait = ticks_interval - ticks_pass;
+        };
+
+        if (xQueueReceive(event_queue, &event, ticks_to_wait) == pdTRUE) {
+            player_state_t prev_state = player.state;
+            if (player_handle_event(&player, event) == true) {
+                printf("[PLAYER] %s -> %s\n", player_state_name(prev_state),
+                       player_state_name(player.state));
+                if (player.state == PLAYER_STATE_PLAYING) {
+                    printf("Playing frame %" PRIu32 "\n", player.next_frame++);
+                    last_tick = xTaskGetTickCount();
+                }
+            }
+        }
+
+        // (void)event_queue;
+        // (void)player;
+        // ESP_LOGW("PLAYER", "TODO 2 is not implemented; deleting placeholder task.");
+        // vTaskDelete(NULL); /* Replace with the task loop; tasks must not return. */
+    }
 }

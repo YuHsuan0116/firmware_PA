@@ -78,7 +78,8 @@ void console_task(void *task_arg) {
                      */
 
                     if (xQueueSend(event_queue, (void *)&event, pdMS_TO_TICKS(100)) != pdPASS) {
-                        puts("[CONSOLE] TODO 3: event has not been queued.");
+                        puts("[CONSOLE] Send fall");
+                        // puts("[CONSOLE] TODO 3: event has not been queued.");
                     }
 
                 } else {
