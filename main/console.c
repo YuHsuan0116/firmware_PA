@@ -41,7 +41,6 @@ void console_task(void *task_arg)
         idle_delay = 1;
     }
 
-    (void)event_queue; /* Remove after TODO 3 uses the queue. */
     puts("Commands: play, pause, resume, stop");
     fputs("> ", stdout);
     fflush(stdout);
@@ -71,15 +70,9 @@ void console_task(void *task_arg)
             } else if (length > 0) {
                 player_event_t event;
                 if (console_parse_command(line, &event)) {
-                    /* TODO 3: Send event by value to event_queue.
-                     * - Use xQueueSend and check the result against pdPASS.
-                     * - Choose a blocking wait (e.g. portMAX_DELAY), or report
-                     *   a full queue if using a finite timeout. Do not spin.
-                     * - Do not change player state or frame index here.
-                     * - Remove the placeholder message after implementing.
-                     */
-                    (void)event;
-                    puts("[CONSOLE] TODO 3: event has not been queued.");
+                    if (xQueueSend(event_queue, &event, portMAX_DELAY) != pdPASS) {
+                        puts("[CONSOLE] Failed to queue command.");
+                    }
                 } else {
                     puts("[CONSOLE] Unknown command. Use play, pause, resume, stop.");
                 }
