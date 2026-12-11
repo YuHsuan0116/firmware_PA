@@ -8,8 +8,7 @@
 #include "freertos/queue.h"
 #include "freertos/task.h"
 
-bool console_parse_command(const char *line, player_event_t *event)
-{
+bool console_parse_command(const char *line, player_event_t *event) {
     static const struct {
         const char *command;
         player_event_t event;
@@ -29,8 +28,7 @@ bool console_parse_command(const char *line, player_event_t *event)
     return false;
 }
 
-void console_task(void *task_arg)
-{
+void console_task(void *task_arg) {
     QueueHandle_t event_queue = (QueueHandle_t)task_arg;
     char line[APP_CONSOLE_LINE_CAPACITY];
     size_t length = 0;
@@ -71,15 +69,9 @@ void console_task(void *task_arg)
             } else if (length > 0) {
                 player_event_t event;
                 if (console_parse_command(line, &event)) {
-                    /* TODO 3: Send event by value to event_queue.
-                     * - Use xQueueSend and check the result against pdPASS.
-                     * - Choose a blocking wait (e.g. portMAX_DELAY), or report
-                     *   a full queue if using a finite timeout. Do not spin.
-                     * - Do not change player state or frame index here.
-                     * - Remove the placeholder message after implementing.
-                     */
-                    (void)event;
-                    puts("[CONSOLE] TODO 3: event has not been queued.");
+                    if (xQueueSend(event_queue, &event, portMAX_DELAY) != pdPASS) {
+                        puts("[CONSOLE] Failed to send event to queue.");
+                    }
                 } else {
                     puts("[CONSOLE] Unknown command. Use play, pause, resume, stop.");
                 }
