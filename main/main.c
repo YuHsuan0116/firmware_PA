@@ -7,8 +7,7 @@
 #include "freertos/queue.h"
 #include "freertos/task.h"
 
-void app_main(void)
-{
+void app_main(void) {
     /* TODO 4: Initialize the event queue and create both tasks.
      *
      * - Create ONE queue: APP_EVENT_QUEUE_LENGTH items, sizeof(player_event_t).
@@ -21,5 +20,29 @@ void app_main(void)
      * - Keep the queue alive after app_main returns. Neither task owns it.
      * - Do not create or modify player state here; player_task owns it.
      */
-    ESP_LOGW("APP", "Starter code: complete TODO 1-4 to enable the player.");
+    QueueHandle_t event_queue;
+    event_queue = xQueueCreate(APP_EVENT_QUEUE_LENGTH, sizeof(player_event_t));
+    if (event_queue == NULL) {
+        ESP_LOGE("APP", "Failed to create event_queue");
+        return;
+    }
+
+    TaskHandle_t player_handle = NULL;
+    if (xTaskCreate(player_task, "player_task", APP_PLAYER_STACK_SIZE, (void *)event_queue,
+                    APP_PLAYER_PRIORITY, &player_handle) != pdPASS) {
+        ESP_LOGE("APP", "Failed to create player_handle");
+        vQueueDelete(event_queue);
+        return;
+    }
+
+    TaskHandle_t console_handle = NULL;
+    if (xTaskCreate(console_task, "console_task", APP_CONSOLE_STACK_SIZE, (void *)event_queue,
+                    APP_CONSOLE_PRIORITY, &console_handle) != pdPASS) {
+        ESP_LOGE("APP", "Failed to create console_task");
+        vTaskDelete(player_handle);
+        vQueueDelete(event_queue);
+        return;
+    }
+
+    // ESP_LOGW("APP", "Starter code: complete TODO 1-4 to enable the player.");
 }
